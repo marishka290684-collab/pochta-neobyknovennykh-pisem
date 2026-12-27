@@ -10,12 +10,15 @@ module.exports = async function handler(req, res) {
   if (!base || !key || !token) return res.status(503).send("Server is not configured");
 
   const headers = { apikey: key, Authorization: `Bearer ${key}` };
-  const response = await fetch(`${base}/rest/v1/subscribers?select=chat_id,last_opened_index&daily_opt_in=eq.true`, { headers });
+  const response = await fetch(`${base}/rest/v1/subscribers?select=chat_id,last_opened_index,last_opened_at&daily_opt_in=eq.true`, { headers });
   if (!response.ok) return res.status(502).send("Could not read subscribers");
 
   const subscribers = await response.json();
   let sent = 0, skipped = 0, failed = 0;
+  const todayUtc = new Date().toISOString().slice(0, 10);
   for (const subscriber of subscribers) {
+    const lastOpenedDate = subscriber.last_opened_at ? new Date(subscriber.last_opened_at).toISOString().slice(0, 10) : "";
+    if (lastOpenedDate >= todayUtc) { skipped++; continue; }
     const nextIndex = Number.isInteger(subscriber.last_opened_index) ? subscriber.last_opened_index + 1 : 1;
     if (!subscriber.chat_id || nextIndex >= 20) { skipped++; continue; }
 
