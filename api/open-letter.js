@@ -69,7 +69,8 @@ module.exports = async function handler(req, res) {
         chat_id: user.id,
         daily_opt_in: true,
         created_at: new Date().toISOString(),
-        last_opened_index: index
+        last_opened_index: index,
+        last_opened_at: new Date().toISOString()
       })
     });
   } else {
@@ -79,7 +80,8 @@ module.exports = async function handler(req, res) {
       body: JSON.stringify({
         daily_opt_in: true,
         ...(index === 0 && !subscriber.daily_opt_in ? { created_at: new Date().toISOString() } : {}),
-        last_opened_index: index
+        last_opened_index: index,
+        last_opened_at: new Date().toISOString()
       })
     });
   }
