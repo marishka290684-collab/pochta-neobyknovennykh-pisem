@@ -127,7 +127,7 @@ function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch(e){}}
 function render(){
  $("count").textContent=state.opened.length;$("stamps").textContent=state.opened.length;
  $("grid").innerHTML="";
- letters.forEach((l,i)=>{const b=document.createElement("button");b.className="envelope"+(state.opened.includes(i)?" opened":"");b.innerHTML=`<span class="symbol" aria-hidden="true"></span><small>${String(i+1).padStart(2,"0")} · ${state.opened.includes(i)?"открыто":"стереть"}</small>`;b.onclick=()=>select(i);$("grid").appendChild(b)});
+ letters.forEach((l,i)=>{const b=document.createElement("button");b.className="envelope"+(state.opened.includes(i)?" opened":"");b.disabled=(i!==0)||state.opened.includes(0);b.style.cursor=b.disabled?"not-allowed":"pointer";b.style.opacity=b.disabled?"0.55":"";b.innerHTML=`<span class="symbol" aria-hidden="true"></span><small>${i===0?(state.opened.includes(0)?"первое письмо получено":"стереть первое"):"закрыто"}</small>`;b.onclick=()=>select(i);$("grid").appendChild(b)});
  const next=state.gold.length,threshold=[5,10,15,20][next];
  $("goldbox").classList.toggle("visible",state.opened.length>=5);
  if(state.gold.length<4){
@@ -146,11 +146,12 @@ function cover(){
  ctx.globalCompositeOperation="destination-out";canvas.style.opacity="1";erased=false;
 }
 function select(i){
+ if(i!==0||state.opened.includes(0))return;
  selected={type:"normal",index:i};$("lettertitle").textContent=letters[i][0];$("message").textContent=letters[i][2];$("detail").textContent=letters[i][3];$("hint").textContent="Сотри серебристый слой, чтобы прочитать письмо.";
  requestAnimationFrame(cover);$("panel").scrollIntoView({behavior:"smooth",block:"nearest"});
 }
 function openGold(){
- const i=state.gold.length;if(i>=4)return;
+ return; // В этой версии доступно только первое письмо.
  selected={type:"gold",index:i};$("lettertitle").textContent=gold[i][0];$("message").textContent=gold[i][1];$("detail").textContent="Особая золотая награда";$("hint").textContent="Сотри золотую печать, чтобы открыть награду.";
  requestAnimationFrame(()=>{cover();const r=canvas.getBoundingClientRect(),dpr=Math.max(1,devicePixelRatio||1);ctx.setTransform(dpr,0,0,dpr,0,0);const g=ctx.createLinearGradient(0,0,r.width,r.height);g.addColorStop(0,"#c69a43");g.addColorStop(.5,"#f7e5a9");g.addColorStop(1,"#a87826");ctx.globalCompositeOperation="source-over";ctx.fillStyle=g;ctx.fillRect(0,0,r.width,r.height);ctx.fillStyle="#735018";ctx.textAlign="center";ctx.font="bold 18px Georgia";ctx.fillText("✧ ЗОЛОТАЯ ПЕЧАТЬ ✧",r.width/2,r.height/2);ctx.globalCompositeOperation="destination-out";});
  $("panel").scrollIntoView({behavior:"smooth",block:"nearest"});
