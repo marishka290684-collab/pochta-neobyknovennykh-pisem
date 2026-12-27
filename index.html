@@ -59,12 +59,6 @@ footer{text-align:center;font: .82rem system-ui,sans-serif;opacity:.7;margin-top
   <h2 style="margin:5px 0;color:#fff0d3">Добро пожаловать!</h2>
   <p style="margin:0;line-height:1.5">В старинном почтовом ящике тебя ждут необыкновенные письма. Выбирай любое, стирай защитный слой и узнавай, что скрывается внутри.</p>
 </section>
-<section class="panel" style="text-align:center">
-  <h2 style="margin-top:0">📬 Ежедневная почта</h2>
-  <p style="font-family:system-ui,sans-serif">Хочешь получать одно необыкновенное письмо в день прямо в Telegram? Подписка добровольная — игру можно использовать и без неё.</p>
-  <button class="action" id="subscribe">Хочу получать ежедневные письма</button>
-  <p id="subscribeStatus" class="hint" aria-live="polite">Пока ты не подписан(а) на ежедневную рассылку.</p>
-</section>
 <div class="stats">
   <div class="pill">Открыто писем: <strong id="count">0</strong>/20</div>
   <div class="pill">Почтовые печати: <strong id="stamps">0</strong></div>
@@ -202,31 +196,6 @@ async function sendOpenedLetter(index) {
  }
 }
 
-$("subscribe").onclick=async()=>{
- if(!telegramApp||!telegramApp.initData){
-  $("subscribeStatus").textContent="Для подписки открой игру через кнопку меню в Telegram.";
-  return;
- }
- $("subscribe").disabled=true;
- $("subscribe").textContent="Оформляем подписку…";
- try{
-  const response=await fetch("/api/subscribe",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({initData:telegramApp.initData})});
-  const data=await response.json();
-  if(!response.ok) throw new Error(data.error||"Не удалось оформить подписку");
-  state.dailyOptIn=true;save();
-  $("subscribe").textContent="✓ Ты подписан(а)";
-  $("subscribeStatus").textContent="Готово! Ежедневные письма будут приходить в этот чат.";
- }catch(error){
-  $("subscribe").disabled=false;
-  $("subscribe").textContent="Хочу получать ежедневные письма";
-  $("subscribeStatus").textContent="Не получилось оформить подписку. Проверь, что ты нажал(а) Start в чате с ботом, и попробуй ещё раз.";
- }
-};
-if(state.dailyOptIn){
- $("subscribe").disabled=true;
- $("subscribe").textContent="✓ Ты подписан(а)";
- $("subscribeStatus").textContent="Ты подписан(а) на ежедневные письма.";
-}
 </script>
 </body>
 </html>
