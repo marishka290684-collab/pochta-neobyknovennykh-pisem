@@ -48,7 +48,7 @@ module.exports = async function handler(req, res) {
   const existing = await lookup.json();
   if (existing.length) return res.status(200).json({ok:true, alreadySubscribed:true});
   const first = letters[0];
-  const firstLetter = `💌 ${first.title}\\n\\n${first.message}\\n\\n${first.note}`;
+  const firstLetter = `💌 ${first.title}\n\n${first.message}\n\n${first.note}`;
   try {
     await telegramSend(user.id, firstLetter);
   } catch (error) {
