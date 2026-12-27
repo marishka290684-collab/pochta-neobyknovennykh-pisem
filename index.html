@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Почта необыкновенных писем</title>
+<style>
+:root{--ink:#59432e;--gold:#b58a3d;--paper:#f7efdf;--cream:#eadcc4}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font-family:Georgia,"Times New Roman",serif;background:radial-gradient(circle at top,#f8f0df,#d9c8a9 75%);min-height:100vh}
+main{max-width:900px;margin:auto;padding:24px 16px 48px}
+header{text-align:center;padding:20px 10px 24px}
+h1{font-size:clamp(2rem,6vw,3.2rem);margin:8px 0;color:#62482e}
+.subtitle{font-family:system-ui,sans-serif;font-size:.98rem;opacity:.8}
+.mailbox{background:linear-gradient(145deg,#76553a,#3f3026);color:#f8ecd4;border:8px solid #aa8757;border-radius:22px;padding:20px;text-align:center;box-shadow:0 12px 30px #4c392b55}
+.mailbox .icon{font-size:3.4rem}
+.stats{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:18px 0;font-family:system-ui,sans-serif}
+.pill{background:#fff8e9;border:1px solid #d5c19d;border-radius:999px;padding:8px 14px}
+h2{font-size:1.45rem;margin:26px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.envelope{border:1px solid #d4bd96;border-radius:14px;background:linear-gradient(145deg,#fff8eb,#e9d8b8);color:#684b2d;padding:12px 5px;min-height:105px;cursor:pointer;box-shadow:0 3px 8px #61482b20;transition:.18s}
+.envelope:hover{transform:translateY(-3px);box-shadow:0 7px 14px #61482b30}
+.envelope .symbol{font-size:2rem;display:block}
+.envelope small{font:600 .78rem system-ui,sans-serif}
+.envelope.opened{background:#e8dfce;border-style:dashed;opacity:.8}
+.goldbox{margin-top:24px;padding:18px;border:2px solid #c29a4e;border-radius:18px;background:linear-gradient(135deg,#fff3ca,#e7ca83);display:none}
+.goldbox.visible{display:block}
+.goldbox h2{margin:0 0 8px;color:#765219}
+.goldbutton{background:linear-gradient(135deg,#e8c66d,#b98732);color:#533b17;border:1px solid #a87c2c}
+.panel{margin-top:22px;background:#fff9ed;border:1px solid #d7c4a0;border-radius:20px;padding:18px;box-shadow:0 8px 24px #59432e18}
+.panel h2{margin:0 0 12px}
+.letter-stage{position:relative;min-height:220px;border-radius:14px;overflow:hidden;background:#f4ead6;border:1px solid #e1d0ad}
+.under{min-height:220px;padding:24px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:12px}
+.under .emoji{font-size:2.6rem}
+.under p{font-size:1.15rem;line-height:1.55;margin:0;max-width:620px}
+.under .detail{font: .9rem system-ui,sans-serif;opacity:.75}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.hint{text-align:center;font: .9rem system-ui,sans-serif;margin:12px 0;color:#755d40}
+button.action{border:0;border-radius:12px;padding:12px 18px;font:600 .95rem system-ui,sans-serif;cursor:pointer;background:#6c5034;color:#fff8e9}
+button.secondary{background:#e9dfce;color:#60482f}
+.actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+footer{text-align:center;font: .82rem system-ui,sans-serif;opacity:.7;margin-top:28px}
+@media(max-width:560px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.envelope{min-height:90px;padding:8px 3px}.mailbox{padding:14px}.stats{gap:7px}.pill{font-size:.85rem}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div style="font-size:2.2rem">✉️ ✧ 📮 ✧ ✉️</div>
+  <h1>Почта необыкновенных писем</h1>
+  <div class="subtitle">Особая почта. Необычные послания. Сюрпризы для тебя.</div>
+</header>
+<section class="mailbox">
+  <div class="icon">📮</div>
+  <h2 style="margin:5px 0;color:#fff0d3">Добро пожаловать!</h2>
+  <p style="margin:0;line-height:1.5">В старинном почтовом ящике тебя ждут необыкновенные письма. Выбирай любое, стирай защитный слой и узнавай, что скрывается внутри.</p>
+</section>
+<div class="stats">
+  <div class="pill">Открыто писем: <strong id="count">0</strong>/20</div>
+  <div class="pill">Почтовые печати: <strong id="stamps">0</strong></div>
+</div>
+<h2>Выбери запечатанный конверт</h2>
+<div class="grid" id="grid"></div>
+<section class="goldbox" id="goldbox">
+  <h2>✨ Золотая почта</h2>
+  <p id="goldmessage" style="font-family:system-ui,sans-serif;margin:0 0 12px"></p>
+  <button class="action goldbutton" id="goldbutton">Открыть золотое письмо</button>
+</section>
+<section class="panel" id="panel">
+  <h2 id="lettertitle">Твоё письмо ждёт</h2>
+  <div class="letter-stage">
+    <div class="under">
+      <div class="emoji">💌</div>
+      <p id="message">Выбери конверт выше, чтобы получить послание.</p>
+      <div class="detail" id="detail">Затем сотри серебристый защитный слой.</div>
+    </div>
+    <canvas id="scratch" aria-label="Сотри защитный слой пальцем или мышкой"></canvas>
+  </div>
+  <div class="hint" id="hint">Проведи пальцем или мышкой по серебристой поверхности.</div>
+  <div class="actions">
+    <button class="action secondary" id="reset">Восстановить защитный слой</button>
+    <button class="action secondary" id="clear">Сбросить весь прогресс</button>
+  </div>
+</section>
+<footer>Твой прогресс сохраняется в этом браузере на этом устройстве.</footer>
+</main>
+<script>
+const letters=[
+["Послание для тебя","Письмо из будущего","Привет! Это ты из будущего. Хочу сообщить важную новость: ты гораздо смелее, чем иногда думаешь. И да, одна из твоих мечт всё ещё ждёт тебя. Не забывай о ней! 💌","Сохрани эту мысль на сегодня."],
+["Секретный комплимент","Письмо от незнакомца","Кто-то сегодня должен был тебе сказать: с тобой в мире становится чуточку интереснее. Не спорь с письмом. Оно знает! ❤️","Передай кому-нибудь доброе слово."],
+["Срочное поручение","Письмо с улыбкой","Внимание! Тебе поручена важная миссия: пройти по комнате с видом человека, который только что купил целый остров. Миссия считается выполненной, если ты не рассмеялся(ась).","Миссия принята!"],
+["Три желания","Письмо с секретом","Назови три желания: одно большое, одно маленькое и одно совершенно нелепое. Последнее особенно важно. Иногда самые смешные мечты оказываются самыми чудесными!","Запиши их или просто подумай о них."],
+["Золотая мысль","Письмо-сюрприз","Сегодня тебе официально разрешается ничего не успевать хотя бы 10 минут. Наслаждайся. Это распоряжение Почты необыкновенных писем. ☕","Твой невидимый подарок — свободные 10 минут."],
+["Танец удачи","Письмо с улыбкой","Срочно станцуй 15 секунд так, будто только что получил(а) премию за лучший танец года. Музыка необязательна. Самоуважение обязательно! 💃","Танцевать можно даже сидя!"],
+["Предсказание","Письмо из будущего","В ближайшее время тебя ждёт приятная неожиданность. Возможно, это будет встреча, хорошая новость или просто день, который окажется лучше, чем ты ожидал(а).","Пусть хорошее найдёт дорогу к тебе."],
+["Тайный шифр","Письмо с секретом","Разгадай загадку: чем больше из неё берёшь, тем больше она становится. Что это?","Ответ: яма! Поздравляем, ты раскрыл(а) почтовую тайну."],
+["Открытка без повода","Письмо-сюрприз","Эта открытка напоминает: тебе не нужен особый повод, чтобы порадовать себя. Устрой себе маленькое удовольствие сегодня. Даже чашка любимого напитка подойдёт. 🌷","Маленькая радость тоже считается."],
+["Интервью века","Письмо с улыбкой","Возьми интервью у ближайшего предмета. Спроси его: «Как вам работается со мной?» Если ответ будет неоднозначным — не увольняй его.","Пусть предмет ответит самым загадочным образом."],
+["Письмо от мечты","Письмо из будущего","Я — одна из твоих мечт. Не забывай обо мне. Я не требую, чтобы ты исполнил(а) меня завтра. Просто иногда делай маленький шаг в мою сторону.","Даже крошечный шаг — уже движение."],
+["Секретный знак","Письмо с секретом","Найди вокруг себя предмет синего цвета. Теперь придумай ему новое название. Например, чашка может стать «порталом для утреннего вдохновения».","Секрет раскрыт!"],
+["Тёплые слова","Письмо от незнакомца","Я не знаю, где ты сейчас и о чём думаешь. Но хочу пожелать тебе дня, в котором будет хотя бы одна причина сказать: «Как же хорошо!»","Пусть такая причина найдётся сегодня."],
+["Главная роль","Письмо с улыбкой","Представь, что о твоей жизни снимают фильм. Как он называется? Какой актёр играет тебя? И главное — кто исполняет роль твоего будильника?","Можно придумать совершенно абсурдный ответ."],
+["Маленькое чудо","Письмо-сюрприз","Тебе выпал невидимый подарок: один свободный вечер без чувства вины. Можешь потратить его на отдых, любимое занятие или абсолютное ничегонеделание.","Подарок не требует отчёта о пользовании."],
+["Записка незнакомца","Письмо от незнакомца","Я не знаю, где ты сейчас и о чём думаешь. Но хочу пожелать тебе дня, в котором будет хотя бы одна причина сказать: «Как же хорошо!»","Улыбка иногда возвращается самым неожиданным маршрутом."],
+["Королевская походка","Письмо с улыбкой","Пройди несколько шагов так, словно ты король или королева собственной страны. Можно даже мысленно объявить выходной национальным праздником.","Да здравствует твоё величество!"],
+["Вопрос из будущего","Письмо из будущего","Представь себя через год. За что ты хотел(а) бы поблагодарить себя сегодняшнего(ю)? Запомни ответ. Возможно, это самое важное письмо на сегодня.","Будущее начинается с маленьких решений."],
+["Загадочный конверт","Письмо с секретом","Что можно сломать, даже не прикасаясь?","Ответ: обещание. А теперь подумай, какое обещание самому себе ты хотел(а) бы выполнить."],
+["Почтовый привет","Письмо-сюрприз","Поздравляем! Ты дошёл(ла) до последнего обычного конверта. Отправляем тебе виртуальный букет и пожелание: пусть впереди будет больше поводов удивляться, смеяться и радоваться! 💐","Спасибо, что заглянул(а) в нашу необыкновенную почту."]
+];
+const gold=[
+["Золотое послание","Ты нашёл(ла) первое золотое письмо! ✨ Сегодняшний секрет: не обязательно ждать большого счастья. Иногда оно прячется в маленьких моментах. Твоя награда — звание «Открывающий чудеса»."],
+["Письмо особой важности","Второе золотое письмо найдено! 🏆 Тебе присваивается почётное звание «Мастер необыкновенной почты». Представь торжественные фанфары!"],
+["Письмо удачи","Третья золотая печать твоя! 🌟 Твоя награда — особое предсказание: впереди тебя ждёт возможность попробовать что-то новое. Не проходи мимо!"],
+["Последнее золотое письмо","Все 20 обычных писем открыты, и ты нашёл(ла) последнее золотое послание! 💛 Ты — Почётный хранитель необыкновенной почты. Пусть в твоей жизни всегда находится место маленьким чудесам!"]
+];
+const key="unusualMailGameV1";
+let state={opened:[],gold:[]},selected=null,canvas=document.getElementById("scratch"),ctx=canvas.getContext("2d",{willReadFrequently:true}),drawing=false,erased=false;
+try{const saved=JSON.parse(localStorage.getItem(key));if(saved)state={opened:Array.isArray(saved.opened)?saved.opened:[],gold:Array.isArray(saved.gold)?saved.gold:[]}}catch(e){}
+const $=id=>document.getElementById(id);
+function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch(e){}}
+function render(){
+ $("count").textContent=state.opened.length;$("stamps").textContent=state.opened.length;
+ $("grid").innerHTML="";
+ letters.forEach((l,i)=>{const b=document.createElement("button");b.className="envelope"+(state.opened.includes(i)?" opened":"");b.innerHTML=`<span class="symbol">${state.opened.includes(i)?"📨":"💌"}</span><small>${String(i+1).padStart(2,"0")} · ${state.opened.includes(i)?"открыто":"стереть"}</small>`;b.onclick=()=>select(i);$("grid").appendChild(b)});
+ const next=state.gold.length,threshold=[5,10,15,20][next];
+ $("goldbox").classList.toggle("visible",state.opened.length>=5);
+ if(state.gold.length<4){
+  $("goldmessage").textContent=state.opened.length>=threshold?`Для тебя появилось золотое письмо №${next+1}!`:`Следующее золотое письмо появится после ${threshold} обычных открытий.`;
+  $("goldbutton").style.display=state.opened.length>=threshold?"inline-block":"none";
+  $("goldbutton").textContent=`Открыть золотое письмо №${next+1}`;
+ }else{$("goldmessage").textContent="Все четыре золотых письма найдены! Ты — почётный хранитель почты."; $("goldbutton").style.display="none"}
+}
+function cover(){
+ const r=canvas.getBoundingClientRect(),dpr=Math.max(1,window.devicePixelRatio||1);
+ canvas.width=Math.round(r.width*dpr);canvas.height=Math.round(r.height*dpr);
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.globalCompositeOperation="source-over";
+ const g=ctx.createLinearGradient(0,0,r.width,r.height);g.addColorStop(0,"#bfc2c8");g.addColorStop(.48,"#f1f1ef");g.addColorStop(1,"#aeb2ba");ctx.fillStyle=g;ctx.fillRect(0,0,r.width,r.height);
+ ctx.fillStyle="#737780";ctx.textAlign="center";ctx.font="bold 17px system-ui";ctx.fillText("✧ СОТРИТЕ ЗДЕСЬ ✧",r.width/2,r.height/2);
+ ctx.font="12px system-ui";ctx.fillText("Проведите пальцем или мышкой",r.width/2,r.height/2+24);
+ ctx.globalCompositeOperation="destination-out";canvas.style.opacity="1";erased=false;
+}
+function select(i){
+ selected={type:"normal",index:i};$("lettertitle").textContent=letters[i][0];$("message").textContent=letters[i][2];$("detail").textContent=letters[i][3];$("hint").textContent="Сотри серебристый слой, чтобы прочитать письмо.";
+ requestAnimationFrame(cover);$("panel").scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+function openGold(){
+ const i=state.gold.length;if(i>=4)return;
+ selected={type:"gold",index:i};$("lettertitle").textContent=gold[i][0];$("message").textContent=gold[i][1];$("detail").textContent="Особая золотая награда";$("hint").textContent="Сотри золотую печать, чтобы открыть награду.";
+ requestAnimationFrame(()=>{cover();const r=canvas.getBoundingClientRect(),dpr=Math.max(1,devicePixelRatio||1);ctx.setTransform(dpr,0,0,dpr,0,0);const g=ctx.createLinearGradient(0,0,r.width,r.height);g.addColorStop(0,"#c69a43");g.addColorStop(.5,"#f7e5a9");g.addColorStop(1,"#a87826");ctx.globalCompositeOperation="source-over";ctx.fillStyle=g;ctx.fillRect(0,0,r.width,r.height);ctx.fillStyle="#735018";ctx.textAlign="center";ctx.font="bold 18px Georgia";ctx.fillText("✧ ЗОЛОТАЯ ПЕЧАТЬ ✧",r.width/2,r.height/2);ctx.globalCompositeOperation="destination-out";});
+ $("panel").scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+function check(){
+ const w=canvas.width,h=canvas.height,p=ctx.getImageData(0,0,w,h).data;let count=0;for(let i=3;i<p.length;i+=4)if(p[i]<30)count++;
+ if(count/(w*h)>.48&&!erased){
+  erased=true;canvas.style.opacity="0";$("hint").textContent="✨ Письмо открыто! Послание ждёт тебя ниже.";
+  if(selected.type==="normal"&&!state.opened.includes(selected.index)){state.opened.push(selected.index);save();render()}
+  if(selected.type==="gold"&&!state.gold.includes(selected.index)){state.gold.push(selected.index);save();render()}
+ }
+}
+function point(e){const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+function rub(e){if(!drawing||!selected)return;const p=point(e);ctx.beginPath();ctx.arc(p.x,p.y,20,0,Math.PI*2);ctx.fill();check()}
+canvas.addEventListener("pointerdown",e=>{if(!selected)return;drawing=true;canvas.setPointerCapture(e.pointerId);rub(e)});
+canvas.addEventListener("pointermove",rub);
+["pointerup","pointercancel","lostpointercapture"].forEach(n=>canvas.addEventListener(n,()=>drawing=false));
+$("reset").onclick=()=>{if(selected){cover();$("hint").textContent="Защитный слой восстановлен. Сотри его снова."}};
+$("clear").onclick=()=>{if(confirm("Точно сбросить все открытые письма и золотые награды?")){state={opened:[],gold:[]};selected=null;save();render();$("lettertitle").textContent="Твоё письмо ждёт";$("message").textContent="Выбери конверт выше, чтобы получить послание.";$("detail").textContent="Затем сотри серебристый защитный слой.";canvas.style.opacity="1";cover()}};
+$("goldbutton").onclick=openGold;
+new ResizeObserver(()=>{if(selected&&!erased)cover()}).observe(canvas);
+render();requestAnimationFrame(()=>{if(!selected){const r=canvas.getBoundingClientRect();canvas.width=Math.max(1,r.width);canvas.height=Math.max(1,r.height);ctx.clearRect(0,0,canvas.width,canvas.height);}});
+</script>
+</body>
+</html>
