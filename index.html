@@ -125,6 +125,7 @@ try{const saved=JSON.parse(localStorage.getItem(key));if(saved)state={opened:Arr
 const $=id=>document.getElementById(id);
 function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch(e){}}
 function render(){
+ $("goldbox").style.display="none";
  $("count").textContent=state.opened.length;$("stamps").textContent=state.opened.length;
  $("grid").innerHTML="";
  letters.forEach((l,i)=>{const b=document.createElement("button");b.className="envelope"+(state.opened.includes(i)?" opened":"");b.disabled=(i!==0)||state.opened.includes(0);b.style.cursor=b.disabled?"not-allowed":"pointer";b.style.opacity=b.disabled?"0.55":"";b.innerHTML=`<span class="symbol" aria-hidden="true"></span><small>${i===0?(state.opened.includes(0)?"первое письмо получено":"стереть первое"):"закрыто"}</small>`;b.onclick=()=>select(i);$("grid").appendChild(b)});
