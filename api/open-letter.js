@@ -45,12 +45,15 @@ module.exports = async function handler(req, res) {
   const subscriber = rows[0] || null;
   const lastOpened = subscriber && Number.isInteger(subscriber.last_opened_index) ? subscriber.last_opened_index : -1;
   const expectedIndex = subscriber && subscriber.daily_opt_in ? lastOpened + 1 : 0;
-  const todayUtc = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const todayUtc = now.toISOString().slice(0, 10);
+  const releaseToday = new Date(now);
+  releaseToday.setUTCHours(9, 0, 0, 0);
   const lastOpenedDate = subscriber && subscriber.last_opened_at
     ? new Date(subscriber.last_opened_at).toISOString().slice(0, 10)
     : "";
 
-  if (subscriber && subscriber.daily_opt_in && lastOpenedDate === todayUtc) {
+  if (subscriber && subscriber.daily_opt_in && (now < releaseToday || lastOpenedDate === todayUtc)) {
     return res.status(429).json({ error: "Сегодняшнее письмо уже открыто. Следующий конверт появится завтра утром. 💌" });
   }
 
