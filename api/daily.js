@@ -17,8 +17,8 @@ module.exports = async function handler(req, res) {
   for (const subscriber of subscribers) {
     const created = new Date(subscriber.created_at).getTime();
     const day = Math.floor((now - created) / 86400000);
-    if (!subscriber.chat_id || day < 1 || day >= letters.length) { skipped++; continue; }
-    const letter = letters[day];
+    if (!subscriber.chat_id || day < 1 || day > letters.length) { skipped++; continue; }
+    const letter = letters[day - 1];
     const message = `💌 ${letter.title}\n\n${letter.message}\n\n${letter.note}`;
     try {
       const result = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
