@@ -39,12 +39,20 @@ module.exports = async function handler(req, res) {
   if (!token || !base || !key) return res.status(503).json({ error: "Server is not configured" });
 
   const headers = { apikey: key, Authorization: `Bearer ${key}`, "content-type": "application/json" };
-  const lookup = await fetch(`${base}/rest/v1/subscribers?chat_id=eq.${encodeURIComponent(user.id)}&select=id,daily_opt_in,last_opened_index`, { headers });
+  const lookup = await fetch(`${base}/rest/v1/subscribers?chat_id=eq.${encodeURIComponent(user.id)}&select=id,daily_opt_in,last_opened_index,last_opened_at`, { headers });
   if (!lookup.ok) return res.status(502).json({ error: "Subscriber lookup failed" });
   const rows = await lookup.json();
   const subscriber = rows[0] || null;
   const lastOpened = subscriber && Number.isInteger(subscriber.last_opened_index) ? subscriber.last_opened_index : -1;
   const expectedIndex = subscriber && subscriber.daily_opt_in ? lastOpened + 1 : 0;
+  const todayUtc = new Date().toISOString().slice(0, 10);
+  const lastOpenedDate = subscriber && subscriber.last_opened_at
+    ? new Date(subscriber.last_opened_at).toISOString().slice(0, 10)
+    : "";
+
+  if (subscriber && subscriber.daily_opt_in && lastOpenedDate === todayUtc) {
+    return res.status(429).json({ error: "Сегодняшнее письмо уже открыто. Следующий конверт появится завтра утром. 💌" });
+  }
 
   if (index !== expectedIndex) {
     return res.status(409).json({ error: "Это письмо пока закрыто или уже было открыто. Открой следующий конверт по порядку." });
