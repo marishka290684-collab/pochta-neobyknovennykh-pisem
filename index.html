@@ -120,8 +120,8 @@ const gold=[
 ["Последнее золотое письмо","Все 20 обычных писем открыты, и ты нашёл(ла) последнее золотое послание! 💛 Ты — Почётный хранитель необыкновенной почты. Пусть в твоей жизни всегда находится место маленьким чудесам!"]
 ];
 const key="unusualMailGameV1";
-let state={opened:[],gold:[],sent:[],dailyOptIn:false},selected=null,canvas=document.getElementById("scratch"),ctx=canvas.getContext("2d",{willReadFrequently:true}),drawing=false,erased=false;
-try{const saved=JSON.parse(localStorage.getItem(key));if(saved)state={opened:Array.isArray(saved.opened)?saved.opened:[],gold:Array.isArray(saved.gold)?saved.gold:[],sent:Array.isArray(saved.sent)?saved.sent:[],dailyOptIn:!!saved.dailyOptIn}}catch(e){}
+let state={opened:[],gold:[],sent:[],dailyOptIn:false,canOpenToday:true,progressLoaded:false},selected=null,canvas=document.getElementById("scratch"),ctx=canvas.getContext("2d",{willReadFrequently:true}),drawing=false,erased=false;
+try{const saved=JSON.parse(localStorage.getItem(key));if(saved)state={opened:Array.isArray(saved.opened)?saved.opened:[],gold:Array.isArray(saved.gold)?saved.gold:[],sent:Array.isArray(saved.sent)?saved.sent:[],dailyOptIn:!!saved.dailyOptIn,canOpenToday:true,progressLoaded:false}}catch(e){}
 const $=id=>document.getElementById(id);
 function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch(e){}}
 function nextEnvelopeIndex(){let i=0;while(state.opened.includes(i))i++;return i;}
@@ -130,7 +130,8 @@ function render(){
  $("count").textContent=state.opened.length;$("stamps").textContent=state.opened.length;
  $("grid").innerHTML="";
  const next=nextEnvelopeIndex();
- letters.forEach((l,i)=>{const b=document.createElement("button");b.className="envelope"+(state.opened.includes(i)?" opened":"");b.disabled=i!==next;b.style.cursor=b.disabled?"not-allowed":"pointer";b.style.opacity=b.disabled?"0.55":"";const label=state.opened.includes(i)?"получено":(i===next?"стереть конверт":"пока закрыто");b.innerHTML=`<span class="symbol" aria-hidden="true"></span><small>${label}</small>`;b.onclick=()=>select(i);$("grid").appendChild(b)});
+ const allowedToday=!telegramApp||(state.progressLoaded&&state.canOpenToday);
+ letters.forEach((l,i)=>{const b=document.createElement("button");b.className="envelope"+(state.opened.includes(i)?" opened":"");b.disabled=i!==next||!allowedToday;b.style.cursor=b.disabled?"not-allowed":"pointer";b.style.opacity=b.disabled?"0.55":"";const label=state.opened.includes(i)?"получено":(i===next?(allowedToday?"стереть конверт":(state.progressLoaded?"новое письмо завтра":"проверяем почту…")):"пока закрыто");b.innerHTML=`<span class="symbol" aria-hidden="true"></span><small>${label}</small>`;b.onclick=()=>select(i);$("grid").appendChild(b)});
  const nextGold=state.gold.length,threshold=[5,10,15,20][nextGold];
  $("goldbox").classList.toggle("visible",state.opened.length>=5);
  if(state.gold.length<4){
@@ -149,7 +150,7 @@ function cover(){
  ctx.globalCompositeOperation="destination-out";canvas.style.opacity="1";erased=false;
 }
 function select(i){
- if(i!==nextEnvelopeIndex())return;
+ if(i!==nextEnvelopeIndex()||(telegramApp&&(!state.progressLoaded||!state.canOpenToday)))return;
  selected={type:"normal",index:i};$("lettertitle").textContent=letters[i][0];$("message").textContent=letters[i][2];$("detail").textContent=letters[i][3];$("hint").textContent="Сотри серебристый слой, чтобы прочитать письмо.";
  requestAnimationFrame(cover);$("panel").scrollIntoView({behavior:"smooth",block:"nearest"});
 }
@@ -189,7 +190,7 @@ async function syncProgress(){
   if(!response.ok)return;
   const data=await response.json();
   const last=Number(data.lastOpenedIndex);
-  if(Number.isInteger(last)&&last>=-1){state.opened=Array.from({length:last+1},(_,i)=>i);state.sent=state.opened.slice();state.dailyOptIn=!!data.subscribed;save();render();}
+  if(Number.isInteger(last)&&last>=-1){state.opened=Array.from({length:last+1},(_,i)=>i);state.sent=state.opened.slice();state.dailyOptIn=!!data.subscribed;state.canOpenToday=data.canOpenToday!==false;state.progressLoaded=true;save();render();}
  }catch(error){/* Keep the locally saved progress if sync is temporarily unavailable. */}
 }
 syncProgress();
@@ -200,16 +201,18 @@ async function sendOpenedLetter(index) {
   $("hint").textContent="Письмо открыто в игре. Чтобы получить его в Telegram, открой игру через кнопку меню бота.";
   return;
  }
+ state.canOpenToday=false;render();
  $("hint").textContent="💌 Отправляем письмо в твой чат с ботом…";
  try {
   const response=await fetch("/api/open-letter",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({initData:telegramApp.initData,index})});
   const data=await response.json();
   if(!response.ok) throw new Error(data.error||"Не удалось отправить письмо");
-  state.sent.push(index);save();
-  $("hint").textContent="💌 Письмо отправлено тебе в чат с ботом!";
+  state.sent.push(index);state.canOpenToday=false;save();render();
+  $("hint").textContent="💌 Письмо отправлено тебе в чат с ботом! Следующий конверт появится завтра. ✨";
  } catch(error) {
-  state.opened=state.opened.filter(i=>i!==index);save();render();
-  $("hint").textContent="Не удалось отправить письмо в Telegram. Проверь интернет и попробуй стереть этот конверт ещё раз.";
+  state.opened=state.opened.filter(i=>i!==index);state.canOpenToday=true;save();render();
+  await syncProgress();
+  $("hint").textContent=error.message||"Не удалось отправить письмо. Попробуй ещё раз.";
  }
 }
 
