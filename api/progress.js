@@ -28,10 +28,16 @@ module.exports = async function handler(req, res) {
   const key = process.env.SUPABASE_SECRET_KEY;
   if (!base || !key) return res.status(503).json({ error: "Server is not configured" });
   const headers = { apikey: key, Authorization: `Bearer ${key}` };
-  const response = await fetch(`${base}/rest/v1/subscribers?chat_id=eq.${encodeURIComponent(user.id)}&select=daily_opt_in,last_opened_index`, { headers });
+  const response = await fetch(`${base}/rest/v1/subscribers?chat_id=eq.${encodeURIComponent(user.id)}&select=daily_opt_in,last_opened_index,last_opened_at`, { headers });
   if (!response.ok) return res.status(502).json({ error: "Could not read progress" });
   const rows = await response.json();
   const subscriber = rows[0];
-  const lastOpened = subscriber && subscriber.daily_opt_in ? Number(subscriber.last_opened_index ?? 0) : -1;
-  return res.status(200).json({ ok: true, subscribed: !!(subscriber && subscriber.daily_opt_in), lastOpenedIndex: lastOpened });
+  const subscribed = !!(subscriber && subscriber.daily_opt_in);
+  const lastOpened = subscribed ? Number(subscriber.last_opened_index ?? 0) : -1;
+  const todayUtc = new Date().toISOString().slice(0, 10);
+  const lastOpenedDate = subscriber && subscriber.last_opened_at
+    ? new Date(subscriber.last_opened_at).toISOString().slice(0, 10)
+    : "";
+  const canOpenToday = !subscribed || lastOpenedDate !== todayUtc;
+  return res.status(200).json({ ok: true, subscribed, lastOpenedIndex: lastOpened, canOpenToday });
 };
