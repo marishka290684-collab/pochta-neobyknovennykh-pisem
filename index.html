@@ -88,6 +88,7 @@ footer{text-align:center;font: .82rem system-ui,sans-serif;opacity:.7;margin-top
 </section>
 <footer>Твой прогресс сохраняется в этом браузере на этом устройстве.</footer>
 </main>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
 const letters=[
 ["Послание для тебя","Письмо из будущего","Привет! Это ты из будущего. Хочу сообщить важную новость: ты гораздо смелее, чем иногда думаешь. И да, одна из твоих мечт всё ещё ждёт тебя. Не забывай о ней! 💌","Сохрани эту мысль на сегодня."],
@@ -171,6 +172,15 @@ $("clear").onclick=()=>{if(confirm("Точно сбросить все откр�
 $("goldbutton").onclick=openGold;
 new ResizeObserver(()=>{if(selected&&!erased)cover()}).observe(canvas);
 render();requestAnimationFrame(()=>{if(!selected){const r=canvas.getBoundingClientRect();canvas.width=Math.max(1,r.width);canvas.height=Math.max(1,r.height);ctx.clearRect(0,0,canvas.width,canvas.height);}});
+
+// Автоматическая подписка при открытии игры внутри Telegram.
+try {
+ const tg = window.Telegram && window.Telegram.WebApp;
+ if (tg && tg.initData) {
+  tg.ready();
+  fetch("/api/register", {method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({initData:tg.initData})}).catch(()=>{});
+ }
+} catch (e) {}
 </script>
 </body>
 </html>
