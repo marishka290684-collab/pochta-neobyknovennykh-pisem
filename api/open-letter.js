@@ -30,6 +30,19 @@ module.exports=async function handler(req,res){
  if(!Number.isInteger(index)||index<0||index>=letters.length) return res.status(400).json({error:"Invalid letter"});
  const token=process.env.TELEGRAM_BOT_TOKEN;
  if(!token) return res.status(503).json({error:"Server is not configured"});
+ const base=process.env.SUPABASE_URL, key=process.env.SUPABASE_SECRET_KEY;
+ if(!base||!key) return res.status(503).json({error:"Server is not configured"});
+ const headers={apikey:key,Authorization:`Bearer ${key}`,"content-type":"application/json"};
+ const lookup=await fetch(`${base}/rest/v1/subscribers?chat_id=eq.${encodeURIComponent(user.id)}&select=id,daily_opt_in`,{headers});
+ if(!lookup.ok) return res.status(502).json({error:"Subscriber lookup failed"});
+ const rows=await lookup.json();
+ if(!rows.length){
+  const inserted=await fetch(`${base}/rest/v1/subscribers`,{method:"POST",headers:{...headers,Prefer:"return=minimal"},body:JSON.stringify({chat_id:user.id,daily_opt_in:true,created_at:new Date().toISOString()})});
+  if(!inserted.ok) return res.status(502).json({error:"Could not save daily subscription"});
+ }else if(!rows[0].daily_opt_in){
+  const updated=await fetch(`${base}/rest/v1/subscribers?chat_id=eq.${encodeURIComponent(user.id)}`,{method:"PATCH",headers,body:JSON.stringify({daily_opt_in:true,created_at:new Date().toISOString()})});
+  if(!updated.ok) return res.status(502).json({error:"Could not save daily subscription"});
+ }
  const letter=letters[index];
  const message=`💌 ${letter.title}\n\n${letter.message}\n\n${letter.note}`;
  const response=await fetch(`https://api.telegram.org/bot${token}/sendMessage`,{
