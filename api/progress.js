@@ -34,10 +34,13 @@ module.exports = async function handler(req, res) {
   const subscriber = rows[0];
   const subscribed = !!(subscriber && subscriber.daily_opt_in);
   const lastOpened = subscribed ? Number(subscriber.last_opened_index ?? 0) : -1;
-  const todayUtc = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const todayUtc = now.toISOString().slice(0, 10);
+  const releaseToday = new Date(now);
+  releaseToday.setUTCHours(9, 0, 0, 0);
   const lastOpenedDate = subscriber && subscriber.last_opened_at
     ? new Date(subscriber.last_opened_at).toISOString().slice(0, 10)
     : "";
-  const canOpenToday = !subscribed || lastOpenedDate !== todayUtc;
+  const canOpenToday = !subscribed || (now >= releaseToday && lastOpenedDate !== todayUtc);
   return res.status(200).json({ ok: true, subscribed, lastOpenedIndex: lastOpened, canOpenToday });
 };
