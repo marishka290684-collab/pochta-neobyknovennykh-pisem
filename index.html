@@ -20,7 +20,11 @@ h2{font-size:1.45rem;margin:26px 0 12px}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .envelope{border:1px solid #d4bd96;border-radius:14px;background:linear-gradient(145deg,#fff8eb,#e9d8b8);color:#684b2d;padding:12px 5px;min-height:105px;cursor:pointer;box-shadow:0 3px 8px #61482b20;transition:.18s}
 .envelope:hover{transform:translateY(-3px);box-shadow:0 7px 14px #61482b30}
-.envelope .symbol{font-size:2rem;display:block}
+.envelope .symbol{position:relative;display:block;width:58px;height:42px;margin:0 auto 8px;font-size:0;background:linear-gradient(145deg,#fffdf7,#ead7b4);border:2px solid #a77c45;border-radius:5px;box-shadow:0 2px 3px #60432630;overflow:hidden}
+.envelope .symbol:before{content:"";position:absolute;inset:0;background:linear-gradient(34deg,transparent 48%,#b58a3d 49%,#b58a3d 51%,transparent 52%),linear-gradient(-34deg,transparent 48%,#b58a3d 49%,#b58a3d 51%,transparent 52%)}
+.envelope .symbol:after{content:"";position:absolute;left:7px;right:7px;top:-20px;height:34px;border:2px solid #a77c45;background:#f8edda;transform:rotate(45deg);border-radius:2px}
+.envelope.opened .symbol{background:linear-gradient(145deg,#f8f2e7,#d8c6a5);opacity:.85}
+.envelope.opened .symbol:after{top:-29px}
 .envelope small{font:600 .78rem system-ui,sans-serif}
 .envelope.opened{background:#e8dfce;border-style:dashed;opacity:.8}
 .goldbox{margin-top:24px;padding:18px;border:2px solid #c29a4e;border-radius:18px;background:linear-gradient(135deg,#fff3ca,#e7ca83);display:none}
@@ -121,7 +125,7 @@ function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch(e){}}
 function render(){
  $("count").textContent=state.opened.length;$("stamps").textContent=state.opened.length;
  $("grid").innerHTML="";
- letters.forEach((l,i)=>{const b=document.createElement("button");b.className="envelope"+(state.opened.includes(i)?" opened":"");b.innerHTML=`<span class="symbol">${state.opened.includes(i)?"📨":"💌"}</span><small>${String(i+1).padStart(2,"0")} · ${state.opened.includes(i)?"открыто":"стереть"}</small>`;b.onclick=()=>select(i);$("grid").appendChild(b)});
+ letters.forEach((l,i)=>{const b=document.createElement("button");b.className="envelope"+(state.opened.includes(i)?" opened":"");b.innerHTML=`<span class="symbol" aria-hidden="true"></span><small>${String(i+1).padStart(2,"0")} · ${state.opened.includes(i)?"открыто":"стереть"}</small>`;b.onclick=()=>select(i);$("grid").appendChild(b)});
  const next=state.gold.length,threshold=[5,10,15,20][next];
  $("goldbox").classList.toggle("visible",state.opened.length>=5);
  if(state.gold.length<4){
