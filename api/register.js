@@ -1,4 +1,5 @@
 const crypto = require("node:crypto");
+const letters = require("./letters");
 
 function verifyInitData(initData, botToken) {
   if (!initData || typeof initData !== "string" || initData.length > 8192) return null;
@@ -46,9 +47,10 @@ module.exports = async function handler(req, res) {
   if (!lookup.ok) return res.status(502).json({error:"Subscriber lookup failed"});
   const existing = await lookup.json();
   if (existing.length) return res.status(200).json({ok:true, alreadySubscribed:true});
-  const welcome = "💌 Добро пожаловать в Почту необыкновенных писем! Ты подписан(а) на ежедневные послания. Первое письмо уже в пути.";
+  const first = letters[0];
+  const firstLetter = `💌 ${first.title}\\n\\n${first.message}\\n\\n${first.note}`;
   try {
-    await telegramSend(user.id, welcome);
+    await telegramSend(user.id, firstLetter);
   } catch (error) {
     return res.status(409).json({error:"Открой сначала чат с ботом и нажми Start, затем снова открой игру."});
   }
