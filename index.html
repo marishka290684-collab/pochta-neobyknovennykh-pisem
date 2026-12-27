@@ -59,6 +59,12 @@ footer{text-align:center;font: .82rem system-ui,sans-serif;opacity:.7;margin-top
   <h2 style="margin:5px 0;color:#fff0d3">Добро пожаловать!</h2>
   <p style="margin:0;line-height:1.5">В старинном почтовом ящике тебя ждут необыкновенные письма. Выбирай любое, стирай защитный слой и узнавай, что скрывается внутри.</p>
 </section>
+<section class="panel" style="text-align:center">
+  <h2 style="margin-top:0">📬 Ежедневная почта</h2>
+  <p style="font-family:system-ui,sans-serif">Хочешь получать одно необыкновенное письмо в день прямо в Telegram? Подписка добровольная — игру можно использовать и без неё.</p>
+  <button class="action" id="subscribe">Хочу получать ежедневные письма</button>
+  <p id="subscribeStatus" class="hint" aria-live="polite">Пока ты не подписан(а) на ежедневную рассылку.</p>
+</section>
 <div class="stats">
   <div class="pill">Открыто писем: <strong id="count">0</strong>/20</div>
   <div class="pill">Почтовые печати: <strong id="stamps">0</strong></div>
@@ -119,8 +125,8 @@ const gold=[
 ["Последнее золотое письмо","Все 20 обычных писем открыты, и ты нашёл(ла) последнее золотое послание! 💛 Ты — Почётный хранитель необыкновенной почты. Пусть в твоей жизни всегда находится место маленьким чудесам!"]
 ];
 const key="unusualMailGameV1";
-let state={opened:[],gold:[]},selected=null,canvas=document.getElementById("scratch"),ctx=canvas.getContext("2d",{willReadFrequently:true}),drawing=false,erased=false;
-try{const saved=JSON.parse(localStorage.getItem(key));if(saved)state={opened:Array.isArray(saved.opened)?saved.opened:[],gold:Array.isArray(saved.gold)?saved.gold:[]}}catch(e){}
+let state={opened:[],gold:[],sent:[],dailyOptIn:false},selected=null,canvas=document.getElementById("scratch"),ctx=canvas.getContext("2d",{willReadFrequently:true}),drawing=false,erased=false;
+try{const saved=JSON.parse(localStorage.getItem(key));if(saved)state={opened:Array.isArray(saved.opened)?saved.opened:[],gold:Array.isArray(saved.gold)?saved.gold:[],sent:Array.isArray(saved.sent)?saved.sent:[],dailyOptIn:!!saved.dailyOptIn}}catch(e){}
 const $=id=>document.getElementById(id);
 function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch(e){}}
 function render(){
@@ -159,6 +165,7 @@ function check(){
  if(count/(w*h)>.48&&!erased){
   erased=true;canvas.style.opacity="0";$("hint").textContent="✨ Письмо открыто! Послание ждёт тебя ниже.";
   if(selected.type==="normal"&&!state.opened.includes(selected.index)){state.opened.push(selected.index);save();render()}
+  if(selected.type==="normal") sendOpenedLetter(selected.index);
   if(selected.type==="gold"&&!state.gold.includes(selected.index)){state.gold.push(selected.index);save();render()}
  }
 }
@@ -173,14 +180,53 @@ $("goldbutton").onclick=openGold;
 new ResizeObserver(()=>{if(selected&&!erased)cover()}).observe(canvas);
 render();requestAnimationFrame(()=>{if(!selected){const r=canvas.getBoundingClientRect();canvas.width=Math.max(1,r.width);canvas.height=Math.max(1,r.height);ctx.clearRect(0,0,canvas.width,canvas.height);}});
 
-// Автоматическая подписка при открытии игры внутри Telegram.
-try {
- const tg = window.Telegram && window.Telegram.WebApp;
- if (tg && tg.initData) {
-  tg.ready();
-  fetch("/api/register", {method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({initData:tg.initData})}).catch(()=>{});
+// Telegram используется только для отправки выбранных писем и добровольной подписки.
+const telegramApp = window.Telegram && window.Telegram.WebApp;
+if (telegramApp) telegramApp.ready();
+
+async function sendOpenedLetter(index) {
+ if (state.sent.includes(index)) return;
+ if (!telegramApp || !telegramApp.initData) {
+  $("hint").textContent="Письмо открыто в игре. Чтобы получить его в Telegram, открой игру через кнопку меню бота.";
+  return;
  }
-} catch (e) {}
+ $("hint").textContent="💌 Отправляем письмо в твой чат с ботом…";
+ try {
+  const response=await fetch("/api/open-letter",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({initData:telegramApp.initData,index})});
+  const data=await response.json();
+  if(!response.ok) throw new Error(data.error||"Не удалось отправить письмо");
+  state.sent.push(index);save();
+  $("hint").textContent="💌 Письмо отправлено тебе в чат с ботом!";
+ } catch(error) {
+  $("hint").textContent="Письмо открылось в игре, но отправить его в Telegram не удалось. Попробуй открыть этот конверт ещё раз после перезапуска игры.";
+ }
+}
+
+$("subscribe").onclick=async()=>{
+ if(!telegramApp||!telegramApp.initData){
+  $("subscribeStatus").textContent="Для подписки открой игру через кнопку меню в Telegram.";
+  return;
+ }
+ $("subscribe").disabled=true;
+ $("subscribe").textContent="Оформляем подписку…";
+ try{
+  const response=await fetch("/api/subscribe",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({initData:telegramApp.initData})});
+  const data=await response.json();
+  if(!response.ok) throw new Error(data.error||"Не удалось оформить подписку");
+  state.dailyOptIn=true;save();
+  $("subscribe").textContent="✓ Ты подписан(а)";
+  $("subscribeStatus").textContent="Готово! Ежедневные письма будут приходить в этот чат.";
+ }catch(error){
+  $("subscribe").disabled=false;
+  $("subscribe").textContent="Хочу получать ежедневные письма";
+  $("subscribeStatus").textContent="Не получилось оформить подписку. Проверь, что ты нажал(а) Start в чате с ботом, и попробуй ещё раз.";
+ }
+};
+if(state.dailyOptIn){
+ $("subscribe").disabled=true;
+ $("subscribe").textContent="✓ Ты подписан(а)";
+ $("subscribeStatus").textContent="Ты подписан(а) на ежедневные письма.";
+}
 </script>
 </body>
 </html>
