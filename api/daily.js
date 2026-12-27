@@ -9,7 +9,7 @@ module.exports = async function handler(req, res) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!base || !key || !token) return res.status(503).send("Server is not configured");
   const headers = {apikey:key, Authorization:`Bearer ${key}`};
-  const response = await fetch(`${base}/rest/v1/subscribers?select=chat_id,created_at&order=created_at.asc`, {headers});
+  const response = await fetch(`${base}/rest/v1/subscribers?select=chat_id,created_at&daily_opt_in=eq.true&order=created_at.asc`, {headers});
   if (!response.ok) return res.status(502).send("Could not read subscribers");
   const subscribers = await response.json();
   const now = Date.now();
