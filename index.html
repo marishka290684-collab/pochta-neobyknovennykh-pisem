@@ -58,7 +58,7 @@ footer{text-align:center;font: .82rem system-ui,sans-serif;opacity:.7;margin-top
   <div class="icon">📮</div>
   <h2 style="margin:5px 0;color:#fff0d3">Добро пожаловать!</h2>
   <p style="margin:0;line-height:1.5">В старинном почтовом ящике тебя ждут необыкновенные письма. Выбирай любое, стирай защитный слой и узнавай, что скрывается внутри.</p>
-  <p style="margin:12px 0 0;line-height:1.5;font-size:.92rem">💌 Когда сотрёшь первый конверт, письмо придёт в Telegram, и начнётся ежедневная почтовая история. Просто открыть игру — ещё не подписка.</p>
+  <p style="margin:12px 0 0;line-height:1.5;font-size:.92rem">💌 Сотри первый конверт, чтобы получить первое письмо. Каждое следующее утро бот пригласит тебя в игру: там будет ждать новый конверт. Сотри его — и получи письмо в Telegram.</p>
 </section>
 <div class="stats">
   <div class="pill">Открыто писем: <strong id="count">0</strong>/20</div>
@@ -124,11 +124,13 @@ let state={opened:[],gold:[],sent:[],dailyOptIn:false},selected=null,canvas=docu
 try{const saved=JSON.parse(localStorage.getItem(key));if(saved)state={opened:Array.isArray(saved.opened)?saved.opened:[],gold:Array.isArray(saved.gold)?saved.gold:[],sent:Array.isArray(saved.sent)?saved.sent:[],dailyOptIn:!!saved.dailyOptIn}}catch(e){}
 const $=id=>document.getElementById(id);
 function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch(e){}}
+function nextEnvelopeIndex(){let i=0;while(state.opened.includes(i))i++;return i;}
 function render(){
  $("goldbox").style.display="none";
  $("count").textContent=state.opened.length;$("stamps").textContent=state.opened.length;
  $("grid").innerHTML="";
- letters.forEach((l,i)=>{const b=document.createElement("button");b.className="envelope"+(state.opened.includes(i)?" opened":"");b.disabled=(i!==0)||state.opened.includes(0);b.style.cursor=b.disabled?"not-allowed":"pointer";b.style.opacity=b.disabled?"0.55":"";b.innerHTML=`<span class="symbol" aria-hidden="true"></span><small>${i===0?(state.opened.includes(0)?"первое письмо получено":"стереть первое"):"закрыто"}</small>`;b.onclick=()=>select(i);$("grid").appendChild(b)});
+ const next=nextEnvelopeIndex();
+ letters.forEach((l,i)=>{const b=document.createElement("button");b.className="envelope"+(state.opened.includes(i)?" opened":"");b.disabled=i!==next;b.style.cursor=b.disabled?"not-allowed":"pointer";b.style.opacity=b.disabled?"0.55":"";const label=state.opened.includes(i)?"получено":(i===next?"стереть конверт":"пока закрыто");b.innerHTML=`<span class="symbol" aria-hidden="true"></span><small>${label}</small>`;b.onclick=()=>select(i);$("grid").appendChild(b)});
  const next=state.gold.length,threshold=[5,10,15,20][next];
  $("goldbox").classList.toggle("visible",state.opened.length>=5);
  if(state.gold.length<4){
@@ -147,12 +149,12 @@ function cover(){
  ctx.globalCompositeOperation="destination-out";canvas.style.opacity="1";erased=false;
 }
 function select(i){
- if(i!==0||state.opened.includes(0))return;
+ if(i!==nextEnvelopeIndex())return;
  selected={type:"normal",index:i};$("lettertitle").textContent=letters[i][0];$("message").textContent=letters[i][2];$("detail").textContent=letters[i][3];$("hint").textContent="Сотри серебристый слой, чтобы прочитать письмо.";
  requestAnimationFrame(cover);$("panel").scrollIntoView({behavior:"smooth",block:"nearest"});
 }
 function openGold(){
- return; // В этой версии доступно только первое письмо.
+ return; // Золотые письма временно отключены в ежедневном режиме.
  selected={type:"gold",index:i};$("lettertitle").textContent=gold[i][0];$("message").textContent=gold[i][1];$("detail").textContent="Особая золотая награда";$("hint").textContent="Сотри золотую печать, чтобы открыть награду.";
  requestAnimationFrame(()=>{cover();const r=canvas.getBoundingClientRect(),dpr=Math.max(1,devicePixelRatio||1);ctx.setTransform(dpr,0,0,dpr,0,0);const g=ctx.createLinearGradient(0,0,r.width,r.height);g.addColorStop(0,"#c69a43");g.addColorStop(.5,"#f7e5a9");g.addColorStop(1,"#a87826");ctx.globalCompositeOperation="source-over";ctx.fillStyle=g;ctx.fillRect(0,0,r.width,r.height);ctx.fillStyle="#735018";ctx.textAlign="center";ctx.font="bold 18px Georgia";ctx.fillText("✧ ЗОЛОТАЯ ПЕЧАТЬ ✧",r.width/2,r.height/2);ctx.globalCompositeOperation="destination-out";});
  $("panel").scrollIntoView({behavior:"smooth",block:"nearest"});
@@ -177,9 +179,20 @@ $("goldbutton").onclick=openGold;
 new ResizeObserver(()=>{if(selected&&!erased)cover()}).observe(canvas);
 render();requestAnimationFrame(()=>{if(!selected){const r=canvas.getBoundingClientRect();canvas.width=Math.max(1,r.width);canvas.height=Math.max(1,r.height);ctx.clearRect(0,0,canvas.width,canvas.height);}});
 
-// Telegram используется только для отправки выбранных писем и добровольной подписки.
+// Telegram подтверждает личность и синхронизирует открытые конверты.
 const telegramApp = window.Telegram && window.Telegram.WebApp;
 if (telegramApp) telegramApp.ready();
+async function syncProgress(){
+ if(!telegramApp||!telegramApp.initData)return;
+ try{
+  const response=await fetch("/api/progress",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({initData:telegramApp.initData})});
+  if(!response.ok)return;
+  const data=await response.json();
+  const last=Number(data.lastOpenedIndex);
+  if(Number.isInteger(last)&&last>=-1){state.opened=Array.from({length:last+1},(_,i)=>i);state.sent=state.opened.slice();state.dailyOptIn=!!data.subscribed;save();render();}
+ }catch(error){/* Keep the locally saved progress if sync is temporarily unavailable. */}
+}
+syncProgress();
 
 async function sendOpenedLetter(index) {
  if (state.sent.includes(index)) return;
