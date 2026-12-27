@@ -27,6 +27,7 @@ module.exports=async function handler(req,res){
  const user=verifyInitData(body.initData,process.env.TELEGRAM_BOT_TOKEN||"");
  if(!user) return res.status(401).json({error:"Telegram verification failed"});
  const index=Number(body.index);
+ if(index!==0) return res.status(403).json({error:"Можно открыть только первое письмо"});
  if(!Number.isInteger(index)||index<0||index>=letters.length) return res.status(400).json({error:"Invalid letter"});
  const token=process.env.TELEGRAM_BOT_TOKEN;
  if(!token) return res.status(503).json({error:"Server is not configured"});
@@ -36,6 +37,9 @@ module.exports=async function handler(req,res){
  const lookup=await fetch(`${base}/rest/v1/subscribers?chat_id=eq.${encodeURIComponent(user.id)}&select=id,daily_opt_in`,{headers});
  if(!lookup.ok) return res.status(502).json({error:"Subscriber lookup failed"});
  const rows=await lookup.json();
+ if(rows.length && rows[0].daily_opt_in){
+  return res.status(409).json({error:"Первое письмо уже было открыто"});
+ }
  if(!rows.length){
   const inserted=await fetch(`${base}/rest/v1/subscribers`,{method:"POST",headers:{...headers,Prefer:"return=minimal"},body:JSON.stringify({chat_id:user.id,daily_opt_in:true,created_at:new Date().toISOString()})});
   if(!inserted.ok) return res.status(502).json({error:"Could not save daily subscription"});
