@@ -1,4 +1,4 @@
-const letters = require("./letters");
+const WEB_APP_URL = "https://pochta-neobyknovennykh-pisem.vercel.app/";
 
 module.exports = async function handler(req, res) {
   if (req.method !== "GET") return res.status(405).send("Method not allowed");
@@ -8,27 +8,37 @@ module.exports = async function handler(req, res) {
   const key = process.env.SUPABASE_SECRET_KEY;
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!base || !key || !token) return res.status(503).send("Server is not configured");
-  const headers = {apikey:key, Authorization:`Bearer ${key}`};
-  const response = await fetch(`${base}/rest/v1/subscribers?select=chat_id,created_at&daily_opt_in=eq.true&order=created_at.asc`, {headers});
+
+  const headers = { apikey: key, Authorization: `Bearer ${key}` };
+  const response = await fetch(`${base}/rest/v1/subscribers?select=chat_id,last_opened_index&daily_opt_in=eq.true`, { headers });
   if (!response.ok) return res.status(502).send("Could not read subscribers");
+
   const subscribers = await response.json();
-  const now = Date.now();
   let sent = 0, skipped = 0, failed = 0;
   for (const subscriber of subscribers) {
-    const created = new Date(subscriber.created_at).getTime();
-    const day = Math.floor((now - created) / 86400000);
-    if (!subscriber.chat_id || day < 1 || day > letters.length) { skipped++; continue; }
-    const letter = letters[day - 1];
-    const message = `💌 ${letter.title}\n\n${letter.message}\n\n${letter.note}`;
+    const nextIndex = Number.isInteger(subscriber.last_opened_index) ? subscriber.last_opened_index + 1 : 1;
+    if (!subscriber.chat_id || nextIndex >= 20) { skipped++; continue; }
+
+    const message = "💌 Для тебя пришло новое письмо!\n\nЗагляни на почту и открой следующее письмо.\n\nНажми на кнопку «Открыть игру».\n\nТвой конверт уже ждёт тебя… ✨";
     try {
       const result = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-        method:"POST", headers:{"content-type":"application/json"},
-        body:JSON.stringify({chat_id:subscriber.chat_id,text:message,disable_web_page_preview:true})
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          chat_id: subscriber.chat_id,
+          text: message,
+          reply_markup: {
+            inline_keyboard: [[
+              { text: "Открыть игру", web_app: { url: WEB_APP_URL } }
+            ]]
+          },
+          disable_web_page_preview: true
+        })
       });
       const data = await result.json();
       if (!result.ok || !data.ok) throw new Error(data.description || "Telegram error");
       sent++;
     } catch (error) { failed++; }
   }
-  return res.status(200).json({ok:true,total:subscribers.length,sent,skipped,failed});
+  return res.status(200).json({ ok: true, total: subscribers.length, sent, skipped, failed });
 };
