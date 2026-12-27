@@ -131,12 +131,12 @@ function render(){
  $("grid").innerHTML="";
  const next=nextEnvelopeIndex();
  letters.forEach((l,i)=>{const b=document.createElement("button");b.className="envelope"+(state.opened.includes(i)?" opened":"");b.disabled=i!==next;b.style.cursor=b.disabled?"not-allowed":"pointer";b.style.opacity=b.disabled?"0.55":"";const label=state.opened.includes(i)?"получено":(i===next?"стереть конверт":"пока закрыто");b.innerHTML=`<span class="symbol" aria-hidden="true"></span><small>${label}</small>`;b.onclick=()=>select(i);$("grid").appendChild(b)});
- const next=state.gold.length,threshold=[5,10,15,20][next];
+ const nextGold=state.gold.length,threshold=[5,10,15,20][nextGold];
  $("goldbox").classList.toggle("visible",state.opened.length>=5);
  if(state.gold.length<4){
-  $("goldmessage").textContent=state.opened.length>=threshold?`Для тебя появилось золотое письмо №${next+1}!`:`Следующее золотое письмо появится после ${threshold} обычных открытий.`;
+  $("goldmessage").textContent=state.opened.length>=threshold?`Для тебя появилось золотое письмо №${nextGold+1}!`:`Следующее золотое письмо появится после ${threshold} обычных открытий.`;
   $("goldbutton").style.display=state.opened.length>=threshold?"inline-block":"none";
-  $("goldbutton").textContent=`Открыть золотое письмо №${next+1}`;
+  $("goldbutton").textContent=`Открыть золотое письмо №${nextGold+1}`;
  }else{$("goldmessage").textContent="Все четыре золотых письма найдены! Ты — почётный хранитель почты."; $("goldbutton").style.display="none"}
 }
 function cover(){
@@ -208,7 +208,8 @@ async function sendOpenedLetter(index) {
   state.sent.push(index);save();
   $("hint").textContent="💌 Письмо отправлено тебе в чат с ботом!";
  } catch(error) {
-  $("hint").textContent="Письмо открылось в игре, но отправить его в Telegram не удалось. Попробуй открыть этот конверт ещё раз после перезапуска игры.";
+  state.opened=state.opened.filter(i=>i!==index);save();render();
+  $("hint").textContent="Не удалось отправить письмо в Telegram. Проверь интернет и попробуй стереть этот конверт ещё раз.";
  }
 }
 
