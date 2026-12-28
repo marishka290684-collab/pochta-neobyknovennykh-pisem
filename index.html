@@ -120,6 +120,7 @@ const gold=[
 ["Последнее золотое письмо","Все 20 обычных писем открыты, и ты нашёл(ла) последнее золотое послание! 💛 Ты — Почётный хранитель необыкновенной почты. Пусть в твоей жизни всегда находится место маленьким чудесам!"]
 ];
 const key="unusualMailGameV1";
+const telegramApp = window.Telegram && window.Telegram.WebApp;
 let state={opened:[],gold:[],sent:[],dailyOptIn:false,canOpenToday:true,progressLoaded:false},selected=null,canvas=document.getElementById("scratch"),ctx=canvas.getContext("2d",{willReadFrequently:true}),drawing=false,erased=false;
 try{const saved=JSON.parse(localStorage.getItem(key));if(saved)state={opened:Array.isArray(saved.opened)?saved.opened:[],gold:Array.isArray(saved.gold)?saved.gold:[],sent:Array.isArray(saved.sent)?saved.sent:[],dailyOptIn:!!saved.dailyOptIn,canOpenToday:true,progressLoaded:false}}catch(e){}
 const $=id=>document.getElementById(id);
@@ -181,7 +182,6 @@ new ResizeObserver(()=>{if(selected&&!erased)cover()}).observe(canvas);
 render();requestAnimationFrame(()=>{if(!selected){const r=canvas.getBoundingClientRect();canvas.width=Math.max(1,r.width);canvas.height=Math.max(1,r.height);ctx.clearRect(0,0,canvas.width,canvas.height);}});
 
 // Telegram подтверждает личность и синхронизирует открытые конверты.
-const telegramApp = window.Telegram && window.Telegram.WebApp;
 if (telegramApp) telegramApp.ready();
 async function syncProgress(){
  if(!telegramApp||!telegramApp.initData)return;
